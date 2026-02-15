@@ -1,0 +1,309 @@
+// Shopwire Database Schema
+// Multi-tenant ecommerce platform
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================================
+// USER MANAGEMENT & AUTHENTICATION
+// ============================================================================
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String?
+  name          String?
+  image         String?
+  emailVerified DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  stores        Store[]
+  sessions      Session[]
+  accounts      Account[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ============================================================================
+// STORE (TENANT) MANAGEMENT
+// ============================================================================
+
+model Store {
+  id              String   @id @default(cuid())
+  name            String
+  slug            String   @unique
+  description     String?
+  logo            String?
+  primaryColor    String   @default("#8b5cf6")
+  fontFamily      String   @default("Inter")
+  customDomain    String?  @unique
+  isPublished     Boolean  @default(false)
+
+  // Theme & Design
+  theme           String   @default("modern-dark")
+  heroStyle       String   @default("gradient")
+  heroVideoUrl    String?
+  heroImageUrl    String?
+  heroTitle       String?
+  heroSubtitle    String?
+  layoutStyle     String   @default("grid")
+  accentColor     String   @default("#8b5cf6")
+  secondaryColor  String   @default("#06b6d4")
+  fontHeading     String   @default("Inter")
+  fontBody        String   @default("Inter")
+  borderRadius    String   @default("rounded")
+  cardStyle       String   @default("glass")
+  showAnimations  Boolean  @default(true)
+  customCss       String?  @db.Text
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  ownerId         String
+  owner           User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  products        Product[]
+  categories      Category[]
+  orders          Order[]
+  customers       Customer[]
+  shippingZones   ShippingZone[]
+  taxRates        TaxRate[]
+
+  @@index([ownerId])
+}
+
+// ============================================================================
+// PRODUCT CATALOG
+// ============================================================================
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String
+  description String?
+  image       String?
+  parentId    String?
+  parent      Category? @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
+  children    Category[] @relation("CategoryHierarchy")
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  storeId     String
+  store       Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  products    Product[] @relation("ProductCategories")
+
+  @@unique([storeId, slug])
+  @@index([storeId])
+}
+
+model Product {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String
+  description String?   @db.Text
+  basePrice   Decimal   @db.Decimal(10, 2)
+  images      String[]
+  isFeatured  Boolean   @default(false)
+  isArchived  Boolean   @default(false)
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  storeId     String
+  store       Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  categories  Category[] @relation("ProductCategories")
+  variants    ProductVariant[]
+  orderItems  OrderItem[]
+
+  @@unique([storeId, slug])
+  @@index([storeId])
+  @@index([isFeatured])
+}
+
+model ProductVariant {
+  id          String   @id @default(cuid())
+  sku         String   @unique
+  name        String
+  price       Decimal  @db.Decimal(10, 2)
+  stockQty    Int      @default(0)
+  images      String[]
+  attributes  Json
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  orderItems  OrderItem[]
+
+  @@index([productId])
+}
+
+// ============================================================================
+// CUSTOMER & ORDER MANAGEMENT
+// ============================================================================
+
+model Customer {
+  id          String   @id @default(cuid())
+  email       String
+  name        String?
+  phone       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  storeId     String
+  store       Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  orders      Order[]
+  addresses   Address[]
+
+  @@unique([storeId, email])
+  @@index([storeId])
+}
+
+model Address {
+  id          String   @id @default(cuid())
+  name        String
+  line1       String
+  line2       String?
+  city        String
+  state       String
+  postalCode  String
+  country     String
+  phone       String?
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  ordersShipping Order[] @relation("OrderShippingAddress")
+  ordersBilling  Order[] @relation("OrderBillingAddress")
+
+  @@index([customerId])
+}
+
+model Order {
+  id              String   @id @default(cuid())
+  orderNumber     String   @unique
+  status          String   @default("pending")
+  subtotal        Decimal  @db.Decimal(10, 2)
+  shippingCost    Decimal  @db.Decimal(10, 2)
+  taxAmount       Decimal  @db.Decimal(10, 2)
+  discountAmount  Decimal  @db.Decimal(10, 2) @default(0)
+  totalAmount     Decimal  @db.Decimal(10, 2)
+  currency        String   @default("usd")
+  paymentIntentId String?  @unique
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  storeId         String
+  store           Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  customerId      String?
+  customer        Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  shippingAddressId String?
+  shippingAddress   Address? @relation("OrderShippingAddress", fields: [shippingAddressId], references: [id], onDelete: SetNull)
+
+  billingAddressId  String?
+  billingAddress    Address? @relation("OrderBillingAddress", fields: [billingAddressId], references: [id], onDelete: SetNull)
+
+  items           OrderItem[]
+
+  @@index([storeId])
+  @@index([customerId])
+  @@index([status])
+}
+
+model OrderItem {
+  id          String   @id @default(cuid())
+  quantity    Int
+  unitPrice   Decimal  @db.Decimal(10, 2)
+  totalPrice  Decimal  @db.Decimal(10, 2)
+
+  orderId     String
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  variantId   String?
+  variant     ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+}
+
+// ============================================================================
+// SHIPPING & TAX CONFIGURATION
+// ============================================================================
+
+model ShippingZone {
+  id          String   @id @default(cuid())
+  name        String
+  countries   String[]
+  flatRate    Decimal  @db.Decimal(10, 2)
+  freeAbove   Decimal? @db.Decimal(10, 2)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  storeId     String
+  store       Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@index([storeId])
+}
+
+model TaxRate {
+  id          String   @id @default(cuid())
+  name        String
+  rate        Decimal  @db.Decimal(5, 2)
+  country     String
+  state       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  storeId     String
+  store       Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@index([storeId])
+}

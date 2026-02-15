@@ -1,0 +1,16 @@
+-- AlterTable
+ALTER TABLE "Store" ADD COLUMN     "accentColor" TEXT NOT NULL DEFAULT '#8b5cf6',
+ADD COLUMN     "borderRadius" TEXT NOT NULL DEFAULT 'rounded',
+ADD COLUMN     "cardStyle" TEXT NOT NULL DEFAULT 'glass',
+ADD COLUMN     "customCss" TEXT,
+ADD COLUMN     "fontBody" TEXT NOT NULL DEFAULT 'Inter',
+ADD COLUMN     "fontHeading" TEXT NOT NULL DEFAULT 'Inter',
+ADD COLUMN     "heroImageUrl" TEXT,
+ADD COLUMN     "heroStyle" TEXT NOT NULL DEFAULT 'gradient',
+ADD COLUMN     "heroSubtitle" TEXT,
+ADD COLUMN     "heroTitle" TEXT,
+ADD COLUMN     "heroVideoUrl" TEXT,
+ADD COLUMN     "layoutStyle" TEXT NOT NULL DEFAULT 'grid',
+ADD COLUMN     "secondaryColor" TEXT NOT NULL DEFAULT '#06b6d4',
+ADD COLUMN     "showAnimations" BOOLEAN NOT NULL DEFAULT true,
+ADD COLUMN     "theme" TEXT NOT NULL DEFAULT 'modern-dark';
